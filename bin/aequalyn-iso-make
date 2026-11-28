@@ -727,10 +727,12 @@ fi
 wipe "$BARS_ROOT"
 
 # ---------------------------------------------------------------- metadata ---
-python3 - "$PROFILE/profiledef.sh" <<'PY'
+python3 - "$PROFILE/profiledef.sh" "$LIVE_COMPOSITOR" <<'PY'
 import sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
-s = s.replace('iso_name="archlinux"', 'iso_name="aequalyn-niri"')
+live = sys.argv[2]
+iso_name = "aequalyn-niri" if live == "niri" else "aequalyn"
+s = s.replace('iso_name="archlinux"', f'iso_name="{iso_name}"')
 s = s.replace('iso_label="ARCH_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"',
               'iso_label="AEQUALYN_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"')
 s = s.replace('iso_publisher="Arch Linux <https://archlinux.org>"',
@@ -754,9 +756,18 @@ extra = '''  ["/usr/local/bin/aequalyn-live-session"]="0:0:755"
   ["/etc/profile.d/aequalyn.sh"]="0:0:644"
   ["/etc/skel/.local/bin/"]="0:0:755"
   ["/etc/skel/.config/niri/"]="0:0:755"
+  ["/etc/skel/.config/quickshell/"]="0:0:755"
+  ["/etc/skel/.config/quickshell-niri/"]="0:0:755"
+  ["/etc/skel/.config/xdg-desktop-portal/"]="0:0:755"
+  ["/etc/skel/.config/xdg-desktop-portal/niri-portals.conf"]="0:0:644"
+  ["/opt/aequalyn/variants/"]="0:0:755"
+  ["/opt/aequalyn/variants/hyprland/"]="0:0:755"
+  ["/opt/aequalyn/variants/niri/"]="0:0:755"
   ["/opt/aequalyn/install.sh"]="0:0:755"
   ["/opt/aequalyn/bin/"]="0:0:755"
   ["/opt/aequalyn/installer/"]="0:0:755"
+  ["/opt/aequalyn/variants/hyprland/bin/"]="0:0:755"
+  ["/opt/aequalyn/variants/niri/bin/"]="0:0:755"
 '''
 s = s.replace('file_permissions=(\n', 'file_permissions=(\n' + extra)
 p.write_text(s)
