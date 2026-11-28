@@ -484,18 +484,21 @@ if [[ -f "$NIRI_CONFIG_SRC/aequalyn.kdl" ]]; then
     if [[ ! -f "$SKEL/.config/niri/config.kdl" ]]; then
         cat > "$SKEL/.config/niri/config.kdl" <<'KDL'
 // Aequalyn live session: the niri compositor with the Aequalyn integration.
-include "/home/live/.config/niri/aequalyn.kdl"
+// Relative to this file: works for /etc/skel and for any user's home after
+// the skel is copied, and never bakes in an installer mount path.
+include "aequalyn.kdl"
 KDL
     fi
     ok "niri live config: $SKEL/.config/niri"
 fi
 
-# The live session's themes: /usr/share/aequalyn/themes is where aequalyn-themes
-# looks first, so point it at the copy the installer ships in /opt/aequalyn
-# (one copy in the image). The live user starts on Aequalyn with its night
-# wallpaper; the path is a system one, so it holds before the home exists.
-mkdir -p "$PROFILE/airootfs/usr/share/aequalyn"
-ln -sfn /opt/aequalyn/themes "$PROFILE/airootfs/usr/share/aequalyn/themes"
+# The live session's Aequalyn tree: helpers (aequalyn-live-session,
+# aequalyn-update, aequalyn-sddm, ...) look in /usr/share/aequalyn, while the
+# installer reads /opt/aequalyn. Keep one copy in the image and point the
+# system path at it; a bare "themes" symlink left the rest of the tree absent
+# and the live session reported "nothing to start".
+rm -rf "$PROFILE/airootfs/usr/share/aequalyn"
+ln -sfn /opt/aequalyn "$PROFILE/airootfs/usr/share/aequalyn"
 for _qs in quickshell quickshell-niri; do
     mkdir -p "$SKEL/.config/$_qs/theme-switcher"
     printf 'theme:aequalyn' > "$SKEL/.config/$_qs/theme.conf"
@@ -741,6 +744,7 @@ s = s.replace('iso_application="Arch Linux Live/Rescue DVD"',
               'iso_application="Aequalyn Live / Installer"')
 extra = '''  ["/usr/local/bin/aequalyn-live-session"]="0:0:755"
   ["/usr/local/bin/aequalyn-install"]="0:0:755"
+  ["/usr/local/bin/aequalyn-install-live"]="0:0:755"
   ["/usr/local/bin/aequalyn-update"]="0:0:755"
   ["/usr/local/bin/aequalyn-detect"]="0:0:755"
   ["/usr/local/bin/aequalyn-repair"]="0:0:755"

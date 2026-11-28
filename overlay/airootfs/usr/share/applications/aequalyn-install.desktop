@@ -7,8 +7,10 @@ Comment=Install Aequalyn on this computer
 # Through the desktop's root gate: the shell stages this session's Wayland
 # socket, the approval window opens, the live password feeds sudo, and the
 # installer GUI starts as root. (The old `sudo -E` only worked while the
-# live user still had passwordless sudo.)
-Exec=qs ipc call aequalyn install
+# live user still had passwordless sudo.) The wrapper pins the IPC instance:
+# a bare `qs ipc call` targets the default config, but the live shell runs
+# quickshell-niri, so the call silently failed and no gate ever opened.
+Exec=/usr/local/bin/aequalyn-install-live
 Icon=aequalyn-mark-dark
 StartupWMClass=aequalyn-install
 Terminal=false

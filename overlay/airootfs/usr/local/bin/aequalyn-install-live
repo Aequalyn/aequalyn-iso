@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# aequalyn-install-live -- the dock's "Install Aequalyn" launcher on the ISO.
+#
+# Ask the live shell to run the pinned installer root action. `qs ipc` selects
+# its target by config path and by display: a bare `qs ipc call aequalyn
+# install` looks for the *default* quickshell config, while a niri live session
+# runs `quickshell-niri/shell.qml`, so the call failed (RC 255) and neither the
+# wizard nor the watchdog approval window ever appeared. Name both explicitly.
+set -u
+
+config=${AEQUALYN_QS_CONFIG:-${XDG_CONFIG_HOME:-${HOME}/.config}/quickshell}
+if command -v aequalyn-compositor >/dev/null 2>&1; then
+    resolved=$(aequalyn-compositor --config-dir 2>/dev/null || true)
+    [[ -n $resolved ]] && config=$resolved
+fi
+
+exec qs ipc --any-display --path "$config" call aequalyn install
