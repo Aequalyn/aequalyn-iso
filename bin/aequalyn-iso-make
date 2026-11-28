@@ -160,7 +160,7 @@ repo_dir() { # repo_dir <name> -> checkout path (sibling or fresh clone)
 info "assembling the source tree from $SOURCES"
 rm -rf "$PROJECT"; mkdir -p "$PROJECT/packages"
 CORE=$(repo_dir aequalyn)
-for item in bin config assets docs plymouth migrations vendor install.sh VERSION README.md SKILL.md; do
+for item in bin config variants assets docs plymouth migrations vendor install.sh VERSION README.md SKILL.md; do
     [[ -e "$CORE/$item" ]] && cp -a "$CORE/$item" "$PROJECT/"
 done
 mkdir -p "$PROJECT/shell"; cp -a "$(repo_dir aequalyn-shell)/." "$PROJECT/shell/"
@@ -460,15 +460,48 @@ PY
 info "populating /etc/skel with the Aequalyn desktop"
 "$PROJECT/install.sh" --target "$SKEL" --skel
 
+# Both shell variants are installed by install.sh above: ~/.config/quickshell
+# (Hyprland) and ~/.config/quickshell-niri (niri). The niri compositor config is
+# a thin include shipped by the niri variant; machine-specific files (env, look,
+# colours, keys, outputs, cursor) are generated at session start with the
+# correct shell config path — no path rewriting of variant code here.
+# Build-time default runner for the live session (the greeter still offers both).
+LIVE_COMPOSITOR=${AEQUALYN_LIVE_COMPOSITOR:-hyprland}
+[[ $LIVE_COMPOSITOR == hyprland || $LIVE_COMPOSITOR == niri ]] || abort "AEQUALYN_LIVE_COMPOSITOR must be hyprland or niri"
+mkdir -p "$PROFILE/airootfs/etc/aequalyn"
+printf '%s\n' "$LIVE_COMPOSITOR" > "$PROFILE/airootfs/etc/aequalyn/live-runner"
+conf="$PROFILE/airootfs/etc/sddm.conf.d/autologin.conf"
+if [[ -f $conf ]]; then
+    session=aequalyn
+    [[ $LIVE_COMPOSITOR == niri ]] && session=aequalyn-niri
+    sed -i "s/^Session=.*/Session=$session/" "$conf"
+fi
+ok "live runner default: $LIVE_COMPOSITOR"
+
+NIRI_CONFIG_SRC=${AEQUALYN_NIRI_CONFIG_DIR:-$PROJECT/shell/variants/niri/config/niri}
+if [[ -f "$NIRI_CONFIG_SRC/aequalyn.kdl" ]]; then
+    install -Dm644 "$NIRI_CONFIG_SRC/aequalyn.kdl" "$SKEL/.config/niri/aequalyn.kdl"
+    if [[ ! -f "$SKEL/.config/niri/config.kdl" ]]; then
+        cat > "$SKEL/.config/niri/config.kdl" <<'KDL'
+// Aequalyn live session: the niri compositor with the Aequalyn integration.
+include "/home/live/.config/niri/aequalyn.kdl"
+KDL
+    fi
+    ok "niri live config: $SKEL/.config/niri"
+fi
+
 # The live session's themes: /usr/share/aequalyn/themes is where aequalyn-themes
 # looks first, so point it at the copy the installer ships in /opt/aequalyn
 # (one copy in the image). The live user starts on Aequalyn with its night
 # wallpaper; the path is a system one, so it holds before the home exists.
 mkdir -p "$PROFILE/airootfs/usr/share/aequalyn"
 ln -sfn /opt/aequalyn/themes "$PROFILE/airootfs/usr/share/aequalyn/themes"
-printf 'theme:aequalyn' > "$SKEL/.config/quickshell/theme.conf"
-printf '%s' /usr/share/aequalyn/themes/aequalyn/backgrounds/1-night-aequalyn.jpg \
-    > "$SKEL/.config/quickshell/wallpaper.conf"
+for _qs in quickshell quickshell-niri; do
+    mkdir -p "$SKEL/.config/$_qs/theme-switcher"
+    printf 'theme:aequalyn' > "$SKEL/.config/$_qs/theme.conf"
+    printf '%s' /usr/share/aequalyn/themes/aequalyn/backgrounds/1-night-aequalyn.jpg \
+        > "$SKEL/.config/$_qs/wallpaper.conf"
+done
 mkdir -p "$SKEL/.config/aequalyn/current"
 ln -sfn /usr/share/aequalyn/themes/aequalyn "$SKEL/.config/aequalyn/current/theme"
 [[ -f "$PROJECT/themes/aequalyn/backgrounds/1-night-aequalyn.jpg" ]] \
@@ -504,11 +537,11 @@ chown -R 0:0 "$SKEL"
 # keeps git metadata and build leftovers out of the image.
 info "copying Aequalyn source into /opt/aequalyn"
 mkdir -p "$PROFILE/airootfs/opt/aequalyn"
-for item in shell config bin assets packages installer themes plymouth migrations vendor docs install.sh VERSION README.md; do
+for item in shell config variants bin assets packages installer themes plymouth migrations vendor docs install.sh VERSION README.md; do
     [[ -e "$PROJECT/$item" ]] && cp -a "$PROJECT/$item" "$PROFILE/airootfs/opt/aequalyn/"
 done
 chmod 755 "$PROFILE/airootfs/usr/local/bin/"* "$PROFILE/airootfs/opt/aequalyn/install.sh" \
-          "$PROFILE/airootfs/opt/aequalyn/bin/"* 2>/dev/null || true
+          "$PROFILE/airootfs/opt/aequalyn/bin/"* "$PROFILE/airootfs/opt/aequalyn/variants/"*/bin/* 2>/dev/null || true
 
 # ---------------------------------------------------------------- packages ---
 read_list() { # read_list <file>
@@ -517,7 +550,15 @@ read_list() { # read_list <file>
 }
 
 ISO_PKGS=()
-ISO_PKGS+=($(read_list "$PROJECT/packages/desktop.packages"))
+if [[ -f "$PROJECT/packages/desktop-common.packages" ]]; then
+    # Both runners ship in the ISO: both session entries must work live and
+    # after install, so both compositor sets are baked in.
+    for list in desktop-common compositor-hyprland compositor-niri; do
+        ISO_PKGS+=($(read_list "$PROJECT/packages/$list.packages"))
+    done
+else
+    ISO_PKGS+=($(read_list "$PROJECT/packages/desktop.packages"))
+fi
 ISO_PKGS+=($(read_list "$PROJECT/packages/offline-extra.packages"))
 # Tools needed by the live environment / installer. sddm replaces the tty1
 # getty autologin; it pulls in xorg-server itself for its greeter, so there is
@@ -585,7 +626,13 @@ fi
 # ------------------------------------------------------- offline repository ---
 OFFLINE_PKGS=()
 OFFLINE_PKGS+=($(read_list "$PROJECT/packages/base.packages"))
-OFFLINE_PKGS+=($(read_list "$PROJECT/packages/desktop.packages"))
+if [[ -f "$PROJECT/packages/desktop-common.packages" ]]; then
+    for list in desktop-common compositor-hyprland compositor-niri; do
+        OFFLINE_PKGS+=($(read_list "$PROJECT/packages/$list.packages"))
+    done
+else
+    OFFLINE_PKGS+=($(read_list "$PROJECT/packages/desktop.packages"))
+fi
 OFFLINE_PKGS+=($(read_list "$PROJECT/packages/profiles/minimal.packages"))
 OFFLINE_PKGS+=($(read_list "$PROJECT/packages/offline-extra.packages"))
 # The boot splash the installer applies; keep it available for offline installs.
@@ -683,7 +730,7 @@ wipe "$BARS_ROOT"
 python3 - "$PROFILE/profiledef.sh" <<'PY'
 import sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
-s = s.replace('iso_name="archlinux"', 'iso_name="aequalyn"')
+s = s.replace('iso_name="archlinux"', 'iso_name="aequalyn-niri"')
 s = s.replace('iso_label="ARCH_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"',
               'iso_label="AEQUALYN_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"')
 s = s.replace('iso_publisher="Arch Linux <https://archlinux.org>"',
@@ -700,11 +747,13 @@ extra = '''  ["/usr/local/bin/aequalyn-live-session"]="0:0:755"
   ["/usr/local/bin/aequalyn-ai-tool"]="0:0:755"
   ["/etc/sddm.conf.d/autologin.conf"]="0:0:644"
   ["/usr/share/wayland-sessions/aequalyn.desktop"]="0:0:644"
+  ["/usr/share/wayland-sessions/aequalyn-niri.desktop"]="0:0:644"
   ["/usr/share/applications/aequalyn-install.desktop"]="0:0:644"
   ["/usr/share/icons/hicolor/scalable/apps/aequalyn-mark-dark.svg"]="0:0:644"
   ["/etc/sudoers.d/live"]="0:0:440"
   ["/etc/profile.d/aequalyn.sh"]="0:0:644"
   ["/etc/skel/.local/bin/"]="0:0:755"
+  ["/etc/skel/.config/niri/"]="0:0:755"
   ["/opt/aequalyn/install.sh"]="0:0:755"
   ["/opt/aequalyn/bin/"]="0:0:755"
   ["/opt/aequalyn/installer/"]="0:0:755"

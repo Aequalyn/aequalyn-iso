@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Aequalyn (niri)
+Comment=Aequalyn desktop (niri + QuickShell)
+Exec=/usr/local/bin/aequalyn-session --runner niri
+TryExec=/usr/local/bin/aequalyn-session
+Type=Application
+DesktopNames=niri
+Keywords=tiling;wayland;compositor;

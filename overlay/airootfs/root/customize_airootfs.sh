@@ -160,8 +160,8 @@ for apply_lock in /home/live/.local/bin/aequalyn-apply-lock \
     fi
     break
 done
-# SDDM owns the boot login: it autologins `live` into the guarded Hyprland
-# session. This runs in the archiso chroot, so `systemctl enable` just writes
+# SDDM owns the boot login: it autologins `live` into the default Aequalyn session.
+# This runs in the archiso chroot, so `systemctl enable` just writes
 # the display-manager.service alias (no daemon is started here).
 # Make sure the autologin config is present and points at a real session.
 mkdir -p /etc/sddm.conf.d
