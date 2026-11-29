@@ -478,19 +478,34 @@ if [[ -f $conf ]]; then
 fi
 ok "live runner default: $LIVE_COMPOSITOR"
 
+# The niri folder that becomes the live user's ~/.config/niri: copy the whole
+# config folder from the niri shell variant, not just one file, so config.kdl
+# and every shipped aequalyn/*.kdl seed reach /etc/skel (and from there the
+# live user's home and every installed user, via install.sh). A missing tree
+# must abort the build: an ISO that boots niri with no config is not usable.
 NIRI_CONFIG_SRC=${AEQUALYN_NIRI_CONFIG_DIR:-$PROJECT/shell/variants/niri/config/niri}
-if [[ -f "$NIRI_CONFIG_SRC/aequalyn.kdl" ]]; then
-    install -Dm644 "$NIRI_CONFIG_SRC/aequalyn.kdl" "$SKEL/.config/niri/aequalyn.kdl"
-    if [[ ! -f "$SKEL/.config/niri/config.kdl" ]]; then
-        cat > "$SKEL/.config/niri/config.kdl" <<'KDL'
+[[ -d "$NIRI_CONFIG_SRC" && -f "$NIRI_CONFIG_SRC/aequalyn.kdl" ]] \
+    || abort "the niri config folder is missing from the shell variant: $NIRI_CONFIG_SRC"
+mkdir -p "$SKEL/.config/niri"
+cp -a "$NIRI_CONFIG_SRC/." "$SKEL/.config/niri/"
+if [[ ! -f "$SKEL/.config/niri/config.kdl" ]]; then
+    cat > "$SKEL/.config/niri/config.kdl" <<'KDL'
 // Aequalyn live session: the niri compositor with the Aequalyn integration.
 // Relative to this file: works for /etc/skel and for any user's home after
 // the skel is copied, and never bakes in an installer mount path.
 include "aequalyn.kdl"
 KDL
-    fi
-    ok "niri live config: $SKEL/.config/niri"
 fi
+# An older niri config can carry an absolute include (an installer mount path
+# or /home/live) that breaks once the skel is copied to a real user. Keep the
+# include relative to the config file.
+if grep -Eq '^[[:space:]]*include[[:space:]]+"[^"]*aequalyn\.kdl"' "$SKEL/.config/niri/config.kdl"; then
+    sed -Ei 's|^([[:space:]]*include[[:space:]]+)"[^"]*aequalyn\.kdl"|\1"aequalyn.kdl"|' "$SKEL/.config/niri/config.kdl"
+fi
+for f in aequalyn.kdl config.kdl; do
+    [[ -f "$SKEL/.config/niri/$f" ]] || abort "niri config not staged in the skel: $f"
+done
+ok "niri live config: $SKEL/.config/niri"
 
 # The live session's Aequalyn tree: helpers (aequalyn-live-session,
 # aequalyn-update, aequalyn-sddm, ...) look in /usr/share/aequalyn, while the
