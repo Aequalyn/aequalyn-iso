@@ -722,7 +722,7 @@ if ! compgen -G "$AUR_CACHE/nvidia-580xx-dkms-*.pkg.tar.zst" >/dev/null \
     printf 'build ALL=(ALL) NOPASSWD: /usr/bin/pacman, /usr/bin/pacman-key\n' > /etc/sudoers.d/build
     chmod 440 /etc/sudoers.d/build
     for base in nvidia-580xx-utils lib32-nvidia-580xx-utils; do
-        src="$WORK/aur-build/$base"
+        src="/var/tmp/aequalyn-aur-build/$base"
         rm -rf "$src"; mkdir -p "$src"
         if git clone -q "https://aur.archlinux.org/$base.git" "$src"; then
             chown -R build:build "$src"
