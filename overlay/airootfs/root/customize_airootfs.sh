@@ -191,4 +191,10 @@ pacman-key --populate archlinux >/dev/null 2>&1 || true
 # pacman-key starts gpg-agent; do not leave it running inside the image.
 gpgconf --homedir /etc/pacman.d/gnupg --kill all >/dev/null 2>&1 || true
 
+# Hyprland's own session file runs start-hyprland, which aborts on SIGTERM at
+# log out or shutdown: point it at Hyprland itself.
+if [[ -f /usr/share/wayland-sessions/hyprland.desktop ]]; then
+    sed -i 's|^Exec=.*start-hyprland.*|Exec=/usr/bin/Hyprland|' /usr/share/wayland-sessions/hyprland.desktop
+fi
+
 exit 0
