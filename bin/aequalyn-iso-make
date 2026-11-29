@@ -773,6 +773,16 @@ else
 fi
 wipe "$BARS_ROOT"
 
+# Reduce mksquashfs parallelism to avoid OOM on memory-constrained build hosts.
+python3 - "$PROFILE/profiledef.sh" <<'PY'
+import sys, pathlib, re
+p = pathlib.Path(sys.argv[1]); s = p.read_text()
+s = re.sub(r"airootfs_image_tool_options=\\(([^)]*)\\)",
+           lambda m: "airootfs_image_tool_options=(" + m.group(1) + " '-processors' '4')",
+           s, count=1)
+p.write_text(s)
+PY
+
 # ---------------------------------------------------------------- metadata ---
 python3 - "$PROFILE/profiledef.sh" "$LIVE_COMPOSITOR" <<'PY'
 import sys, pathlib
