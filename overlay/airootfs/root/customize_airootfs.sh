@@ -21,6 +21,13 @@ for base in /etc/skel /home/live; do
     chmod 755 "$base/.config/quickshell/tools/watchdog/aequalyn-watchdog" 2>/dev/null || true
     find "$base/.config/quickshell" -type f -path "*/bin/*" -exec chmod 755 {} + 2>/dev/null || true
 done
+# The labwc shell variant: same exec restoration for its own tree.
+for base in /etc/skel /home/live; do
+    [[ -d "$base/.config/quickshell-labwc" ]] || continue
+    find "$base/.config/quickshell-labwc" -type f -path "*/bin/*" -exec chmod 755 {} + 2>/dev/null || true
+done
+# labwc autostart is executed by the compositor.
+chmod 755 /etc/skel/.config/labwc/autostart /home/live/.config/labwc/autostart 2>/dev/null || true
 # install.sh copies the shell from /opt/aequalyn/shell into new homes. That
 # source tree went through mkarchiso's mode-stripping too, so fix it as well;
 # otherwise the installed launcher is 644 and its .desktop entry cannot run.
@@ -75,6 +82,15 @@ done
 for d in /opt/aequalyn/shell/plugins/*/bin /opt/aequalyn/shell/plugins/*/daemon; do
     [[ -d $d ]] && chmod 755 "$d"/* 2>/dev/null || true
 done
+
+# `input` group: read access to /dev/input/event* for the labwc gesture helper
+# (aequalyn-gestures reads touchpad events through libinput). Applies to the
+# live user and to any user created in this image; the installer adds the
+# installed user itself.
+groupadd -f input 2>/dev/null || true
+if id live >/dev/null 2>&1; then
+    usermod -aG input live 2>/dev/null || true
+fi
 
 # The live user may install without a password.
 

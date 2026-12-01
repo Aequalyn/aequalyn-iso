@@ -46,7 +46,7 @@ fi
 RUNNER=hyprland
 if [[ -r /etc/aequalyn/live-runner ]]; then
     configured=$(tr -d '[:space:]' < /etc/aequalyn/live-runner)
-    [[ $configured == niri || $configured == hyprland ]] && RUNNER=$configured
+    [[ $configured == niri || $configured == hyprland || $configured == labwc ]] && RUNNER=$configured
 fi
 export AEQUALYN_RUNNER="$RUNNER"
 say "starting Aequalyn live session ($RUNNER)"
