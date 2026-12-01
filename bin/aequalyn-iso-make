@@ -598,7 +598,7 @@ chown -R 0:0 "$SKEL"
 # keeps git metadata and build leftovers out of the image.
 info "copying Aequalyn source into /opt/aequalyn"
 mkdir -p "$PROFILE/airootfs/opt/aequalyn"
-for item in shell config variants bin assets packages installer themes plymouth migrations vendor docs scripts systemd tests install.sh VERSION README.md SKILL.md LICENSE THEMES.md PLUGINS.md Security.md; do
+for item in .git shell config variants bin assets packages installer themes plymouth migrations vendor docs scripts systemd tests install.sh VERSION README.md SKILL.md LICENSE THEMES.md PLUGINS.md Security.md; do
     [[ -e "$PROJECT/$item" ]] && cp -a "$PROJECT/$item" "$PROFILE/airootfs/opt/aequalyn/"
 done
 chmod 755 "$PROFILE/airootfs/usr/local/bin/"* "$PROFILE/airootfs/opt/aequalyn/install.sh" \
