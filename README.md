@@ -154,6 +154,10 @@ from aequalyn-pkgs `aur-cache/`.
   because that setting comes from the core `aequalyn` config, newly installed
   systems default to scale 1 as well. On the live image `monitors.lua` is empty,
   so nothing overrides it.
+- **Virtual machines**: the live image carries the VirtualBox and VMware guest tools
+  (`virtualbox-guest-utils`, `open-vm-tools`), whose services only start inside their own
+  hypervisor. In either one the desktop draws in software, so it starts without a usable
+  graphics card. On real hardware nothing changes.
 
 ## Credits
 
