@@ -911,7 +911,7 @@ ISO=$(ls -1 "$OUT"/*.iso 2>/dev/null | head -1 || true)
 [[ -n "$ISO" ]] || abort "no ISO produced in $OUT"
 mkdir -p "$ISO_REPO/release"
 DEST="$ISO_REPO/release/$(basename "$ISO")"
-# moved, not copied: a second copy is another 6.5 GB
+# moved, not copied: a second copy is another 8 GiB
 mv -f "$ISO" "$DEST"
 ok "ISO created: $DEST"
 # mkarchiso's tree of the live system is not needed once the ISO exists
@@ -968,7 +968,7 @@ if confirm "Push to GitHub Releases (gh release create + upload ${#ASSETS[@]} as
     fi
     [[ -n "${TAG:-}" ]] || abort "no release tag given"
     if (( ${#SPLIT_PARTS[@]} == 0 )); then
-        warn "the unsplit ISO is ~6.5 GiB; GitHub Releases cap each file at 2 GiB — choose splitting, or upload will be rejected"
+        warn "the unsplit ISO is ~8 GiB; GitHub Releases cap each file at 2 GiB — choose splitting, or upload will be rejected"
     fi
     gh release create "$TAG" "${ASSETS[@]}" \
         --repo "$GH_REPO" --title "Aequalyn $TAG" --notes "Aequalyn ISO $TAG" \
