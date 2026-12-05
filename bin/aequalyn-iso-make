@@ -884,12 +884,24 @@ ok "profile metadata updated"
 
 # ---------------------------------------------------------------- build ------
 info "running mkarchiso (this can take a while)"
-[[ -d "$WORK/mkarchiso-work" ]] && wipe "$WORK/mkarchiso-work"
-rm -f "$OUT"/*.iso 2>/dev/null || true
-if ! mkarchiso -v -w "$WORK/mkarchiso-work" -o "$OUT" "$PROFILE"; then
+# A package that arrives damaged (a broken download or a mirror mid-sync) fails
+# pacman's signature check; pacman then deletes it from the cache itself, so one
+# fresh attempt downloads it again instead of failing the whole build.
+MKARCHISO_LOG="$WORK/mkarchiso-attempt.log"
+for attempt in 1 2; do
+    [[ -d "$WORK/mkarchiso-work" ]] && wipe "$WORK/mkarchiso-work"
+    rm -f "$OUT"/*.iso 2>/dev/null || true
+    if mkarchiso -v -w "$WORK/mkarchiso-work" -o "$OUT" "$PROFILE" 2>&1 | tee "$MKARCHISO_LOG"; then
+        break
+    fi
     unmount_work
+    if [[ $attempt == 1 ]] && grep -q 'invalid or corrupted package' "$MKARCHISO_LOG"; then
+        warn "a downloaded package was damaged and pacman removed it; downloading it again"
+        continue
+    fi
     abort "mkarchiso failed; leftover mounts under work/ were released. Run again with KEEP_WORK=1 SKIP_DOWNLOAD=1 to skip the download"
-fi
+done
+rm -f "$MKARCHISO_LOG"
 
 ISO=$(ls -1 "$OUT"/*.iso 2>/dev/null | head -1 || true)
 [[ -n "$ISO" ]] || abort "no ISO produced in $OUT"
