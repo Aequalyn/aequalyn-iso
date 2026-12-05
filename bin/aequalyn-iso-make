@@ -647,6 +647,9 @@ for p in "${ISO_PKGS[@]}"; do
     [[ "$p" == *-dkms ]] && continue
     grep -qx -- "$p" "$PROFILE/packages.x86_64" 2>/dev/null || echo "$p" >> "$PROFILE/packages.x86_64"
 done
+# releng's live tools ship virtualbox-guest-utils-nox; it conflicts with the
+# full virtualbox-guest-utils the VM guest support installs, so keep the full one.
+sed -i '/^virtualbox-guest-utils-nox$/d' "$PROFILE/packages.x86_64"
 ok "ISO package list: $(wc -l < "$PROFILE/packages.x86_64") entries"
 
 # Enable only the [multilib] section in the build config (optional profiles).
