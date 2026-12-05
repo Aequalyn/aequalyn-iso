@@ -631,6 +631,13 @@ ISO_PKGS+=(sddm arch-install-scripts limine efibootmgr parted gptfdisk openssl \
 # nmcli, and the ISO should be online out of the box for updates and online
 # installs. wpa_supplicant is NetworkManager's default backend for WPA networks.
 ISO_PKGS+=(networkmanager wpa_supplicant)
+# VM guest utilities: the live desktop must work inside VirtualBox (Oracle VM)
+# and VMware Workstation. gtkmm3 and libxtst are open-vm-tools' drag-and-drop /
+# resolution plugins; vulkan-swrast is Mesa's software Vulkan (lavapipe) so
+# Vulkan apps also work without a GPU. The offline repository below ships the
+# same set for systems installed inside either VM.
+VM_GUEST_PKGS=(virtualbox-guest-utils open-vm-tools gtkmm3 libxtst vulkan-swrast)
+ISO_PKGS+=("${VM_GUEST_PKGS[@]}")
 for p in "${ISO_PKGS[@]}"; do
     # A second kernel would need a second archiso initramfs; keep the live ISO
     # on one kernel. LTS still ships in the offline repo for target installs.
@@ -696,10 +703,9 @@ else
 fi
 OFFLINE_PKGS+=($(read_list "$PROJECT/packages/profiles/minimal.packages"))
 OFFLINE_PKGS+=($(read_list "$PROJECT/packages/offline-extra.packages"))
-# VM guest utilities: the installer adds them to a system installed inside
-# VirtualBox or VMware. The live ISO keeps virtualbox-guest-utils-nox (no X), so
-# they only go into the offline repository, never the live package list.
-OFFLINE_PKGS+=(virtualbox-guest-utils open-vm-tools gtkmm3 libxtst)
+# VM guest utilities: the live image has them too (VM_GUEST_PKGS above); the
+# installer adds them to a system installed inside VirtualBox or VMware.
+OFFLINE_PKGS+=("${VM_GUEST_PKGS[@]}")
 # The boot splash the installer applies; keep it available for offline installs.
 OFFLINE_PKGS+=(plymouth)
 mapfile -t OFFLINE_PKGS < <(printf '%s\n' "${OFFLINE_PKGS[@]}" | sort -u)

@@ -197,6 +197,50 @@ systemctl enable sddm.service 2>/dev/null || true
 # symlink -- nothing is started inside the build chroot.
 systemctl enable NetworkManager.service 2>/dev/null || true
 
+# VM guest services: the live desktop must also work inside VirtualBox (Oracle
+# VM) and VMware Workstation. The units ship ConditionVirtualization=oracle /
+# vmware, so they stay idle on hardware and in the other hypervisor; enabling
+# here only records the target symlinks (nothing runs in the build chroot).
+systemctl enable vboxservice.service vmtoolsd.service vmware-vmblock-fuse.service 2>/dev/null || true
+
+# VirtualBox and VMware guests have no usable GPU: tell Hyprland to render with
+# software GL. The DMI strings are read at session start (never the build host's
+# virtualization), so real hardware keeps its GPU. Live home and skel only:
+# installed systems get their guest handling from the installer.
+for home in /etc/skel /home/live; do
+    lua="$home/.config/hypr/hyprland.lua"
+    [[ -f $lua && ! -L $lua ]] || continue
+    grep -qF 'hl.env("LIBGL_ALWAYS_SOFTWARE", "1")' "$lua" && continue
+    cat >> "$lua" <<'LUA'
+
+-- VirtualBox / VMware guests have no usable GPU: render with software GL.
+-- Decided from the DMI strings at session start, so hardware keeps its GPU.
+do
+    local vm = false
+    for _, path in ipairs({
+        "/sys/class/dmi/id/product_name",
+        "/sys/class/dmi/id/sys_vendor",
+        "/sys/class/dmi/id/bios_vendor",
+        "/sys/class/dmi/id/board_vendor",
+    }) do
+        local fh = io.open(path, "r")
+        if fh then
+            local text = (fh:read("*a") or ""):lower()
+            fh:close()
+            if text:find("virtualbox", 1, true) or text:find("vmware", 1, true)
+                or text:find("innotek", 1, true) then
+                vm = true
+                break
+            end
+        end
+    end
+    if vm then
+        hl.env("LIBGL_ALWAYS_SOFTWARE", "1")
+    end
+end
+LUA
+done
+
 # Guarantee a usable pacman keyring in the live image. archlinux-keyring's
 # install scriptlet normally populates it, but if that step was skipped the
 # online installer dies at pacstrap with "invalid or corrupted package (PGP
