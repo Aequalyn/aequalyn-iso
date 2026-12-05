@@ -696,6 +696,10 @@ else
 fi
 OFFLINE_PKGS+=($(read_list "$PROJECT/packages/profiles/minimal.packages"))
 OFFLINE_PKGS+=($(read_list "$PROJECT/packages/offline-extra.packages"))
+# VM guest utilities: the installer adds them to a system installed inside
+# VirtualBox or VMware. The live ISO keeps virtualbox-guest-utils-nox (no X), so
+# they only go into the offline repository, never the live package list.
+OFFLINE_PKGS+=(virtualbox-guest-utils open-vm-tools gtkmm3 libxtst)
 # The boot splash the installer applies; keep it available for offline installs.
 OFFLINE_PKGS+=(plymouth)
 mapfile -t OFFLINE_PKGS < <(printf '%s\n' "${OFFLINE_PKGS[@]}" | sort -u)
