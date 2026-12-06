@@ -1,11 +1,11 @@
 [SddmGreeterTheme]
-Name=Aequalyn
-Description=The default Aequalyn login screen — branded, minimal, and clean.
+Name=Aequalyn Main
+Description=The Aequalyn login screen: the name over rings that spread out, the horizon below.
 Author=Aequalyn
 Copyright=(c) 2026 Aequalyn
 License=MIT
 Type=sddm-theme
-Version=1.0
+Version=2.0
 MainScript=Main.qml
 Screenshot=screenshot.png
 ConfigFile=theme.conf
