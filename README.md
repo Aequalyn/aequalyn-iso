@@ -143,8 +143,10 @@ from aequalyn-pkgs `aur-cache/`.
 
 - The `live` user's password is **`live`**. Autologin means you normally never
   type it to reach the desktop, but it is needed to unlock the screen
-  (hyprlock) or log in manually. `sudo` stays passwordless for `live` since the
-  medium is ephemeral.
+  (hyprlock) or log in manually. `sudo` asks `live` for that password too
+  (`overlay/airootfs/etc/sudoers.d/live`), in a terminal, the polkit agent and the
+  root gate's approval window alike; only the theme helpers the gate runs on an
+  installed system go without it.
 - **root** has the same password, **`live`** (set in `overlay/airootfs/etc/shadow`),
   so the tty2 root rescue shell and any `su -` from the live session work
   without a puzzle. Nothing in the installed system keeps this: the target's
