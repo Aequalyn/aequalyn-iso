@@ -790,7 +790,7 @@ refresh_aur_cache_pkg() { # <name>: build from the AUR when the cache is behind 
     ensure_build_user
     chown -R build:build "$src"
     local aur_ver cached_ver f
-    aur_ver=$(runuser -u build -- bash -c "cd '$src' && makepkg --printsrcinfo" 2>/dev/null | awk -F'\t' '/^pkgver = /{v=$2} /^pkgrel = /{r=$2} END { if (v != "") print v "-" r }')
+    aur_ver=$(runuser -u build -- bash -c "cd '$src' && makepkg --printsrcinfo" 2>/dev/null | sed 's/^[[:space:]]*//' | awk -F' = ' '/^pkgver =/{v=$2} /^pkgrel =/{r=$2} END { if (v != "") print v "-" r }')
     if [[ -z $aur_ver ]]; then
         aur_ver=$(awk -F= '/^pkgver=/{v=$2} /^pkgrel=/{r=$2} END { gsub(/"/, "", v); gsub(/"/, "", r); if (v != "" && index(v, "$") == 0) print v "-" r }' "$src/PKGBUILD")
     fi
