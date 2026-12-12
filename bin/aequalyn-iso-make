@@ -767,6 +767,55 @@ fi
 AUR_CACHE="$PROJECT/packages/aur-cache"
 mkdir -p "$AUR_CACHE"
 
+# The Limine stack's AUR companions are boot-critical and their cache goes
+# stale quietly (the offline repo's limine itself is downloaded fresh from
+# the mirrors). Bring each to its latest AUR build when the cached package
+# is behind, so the ISO never ships an old limine-mkinitcpio-hook or
+# limine-snapper-sync. AQ_SKIP_AUR_REFRESH=1 keeps the cache as it is.
+ensure_build_user() {
+    id build >/dev/null 2>&1 || useradd -m build
+    printf 'build ALL=(ALL) NOPASSWD: /usr/bin/pacman, /usr/bin/pacman-key\n' > /etc/sudoers.d/build
+    chmod 440 /etc/sudoers.d/build
+}
+refresh_aur_cache_pkg() { # <name>: build from the AUR when the cache is behind it
+    local name=$1 src="/var/tmp/aequalyn-aur-build/$1"
+    if [[ "${AQ_SKIP_AUR_REFRESH:-0}" == "1" ]]; then
+        info "keeping the cached $name (AQ_SKIP_AUR_REFRESH=1)"
+        return 0
+    fi
+    rm -rf "$src"; mkdir -p "$src"
+    git clone -q "https://aur.archlinux.org/$name.git" "$src" || { warn "could not clone $name from the AUR"; return 1; }
+    # makepkg itself resolves pkgver (a PKGBUILD may compose it from other
+    # variables, as limine-mkinitcpio-hook does); the plain parse is the fallback.
+    ensure_build_user
+    chown -R build:build "$src"
+    local aur_ver cached_ver f
+    aur_ver=$(runuser -u build -- bash -c "cd '$src' && makepkg --printsrcinfo" 2>/dev/null | awk -F'\t' '/^pkgver = /{v=$2} /^pkgrel = /{r=$2} END { if (v != "") print v "-" r }')
+    if [[ -z $aur_ver ]]; then
+        aur_ver=$(awk -F= '/^pkgver=/{v=$2} /^pkgrel=/{r=$2} END { gsub(/"/, "", v); gsub(/"/, "", r); if (v != "" && index(v, "$") == 0) print v "-" r }' "$src/PKGBUILD")
+    fi
+    f=$(compgen -G "$AUR_CACHE/$name-*.pkg.tar.zst" | sort -V | tail -n1 || true)
+    cached_ver=""
+    if [[ -n $f ]]; then
+        cached_ver=${f##*/}
+        cached_ver=${cached_ver#"$name"-}
+        cached_ver=${cached_ver%-x86_64.pkg.tar.zst}
+        cached_ver=${cached_ver%-any.pkg.tar.zst}
+    fi
+    if [[ -n $aur_ver && $cached_ver == "$aur_ver" ]]; then
+        ok "cached $name $aur_ver is the latest AUR build"
+        return 0
+    fi
+    info "building $name $aur_ver from the AUR (cached: ${cached_ver:-nothing})"
+    runuser -u build -- bash -c "cd '$src' && makepkg -s --noconfirm" || { warn "building $name from the AUR failed"; return 1; }
+    rm -f "$AUR_CACHE/$name-"*.pkg.tar.zst
+    cp "$src"/*.pkg.tar.zst "$AUR_CACHE/" 2>/dev/null || { warn "built $name but it could not be cached"; return 1; }
+    ok "built and cached: $name $aur_ver"
+}
+for p in limine-mkinitcpio-hook limine-snapper-sync; do
+    refresh_aur_cache_pkg "$p" || warn "$p could not be brought to the latest AUR build; the cached one is baked"
+done
+
 # Build the legacy NVIDIA 580xx stack from the AUR when it is not already
 # cached, so an ISO build works on a machine that never had it fetched.
 # (makepkg refuses to run as root, so use a dedicated build user.)
@@ -774,9 +823,7 @@ if ! compgen -G "$AUR_CACHE/nvidia-580xx-dkms-*.pkg.tar.zst" >/dev/null \
    || ! compgen -G "$AUR_CACHE/nvidia-580xx-utils-*.pkg.tar.zst" >/dev/null \
    || ! compgen -G "$AUR_CACHE/lib32-nvidia-580xx-utils-*.pkg.tar.zst" >/dev/null; then
     info "building the NVIDIA 580xx (legacy) stack from the AUR"
-    id build >/dev/null 2>&1 || useradd -m build
-    printf 'build ALL=(ALL) NOPASSWD: /usr/bin/pacman, /usr/bin/pacman-key\n' > /etc/sudoers.d/build
-    chmod 440 /etc/sudoers.d/build
+    ensure_build_user
     for base in nvidia-580xx-utils lib32-nvidia-580xx-utils; do
         src="/var/tmp/aequalyn-aur-build/$base"
         rm -rf "$src"; mkdir -p "$src"
@@ -804,6 +851,67 @@ if compgen -G "$AUR_CACHE/*.pkg.tar.zst" >/dev/null; then
 else
     warn "no packages/aur-cache/*.pkg.tar.zst: snapshot support will be online-only"
 fi
+
+# ---------------------------------------------------------- Limine check ---
+# What an install boots is /usr/share/limine/BOOTX64.EFI from the offline
+# repo's limine package, copied to the ESP by the installer -- and the
+# newest Limine is what the windows-entry protocol (efi, no chainload) and
+# the entry tooling are written for. A fresh download has the mirrors'
+# latest by construction; a SKIP_DOWNLOAD build has whatever the previous
+# build took, so the repo's limine is checked against a fresh mirror sync
+# and a stale one stops the build instead of shipping quietly. The AUR
+# companions are checked against the cache baked above (refreshed from the
+# AUR just above; a mismatch there means the bake missed one).
+repo_version() { # <repo db.tar.gz> <name> -> its version there, or empty
+    local entry
+    entry=$(tar -tzf "$1" 2>/dev/null | grep -E "^$2-[0-9][^/]*/desc$" | head -n1)
+    [[ -n $entry ]] || return 0
+    tar -xOzf "$1" "$entry" | awk '/^%VERSION%$/{getline; print; exit}'
+}
+cached_pkg_version() { # <name> -> version of the newest cached build, or empty
+    local f v
+    f=$(compgen -G "$AUR_CACHE/$1-*.pkg.tar.zst" | sort -V | tail -n1 || true)
+    [[ -n $f ]] || return 0
+    v=${f##*/}
+    v=${v#"$1"-}
+    v=${v%-x86_64.pkg.tar.zst}
+    v=${v%-any.pkg.tar.zst}
+    printf '%s' "$v"
+}
+verify_limine_latest() {
+    local db="$OFFLINE/offline.db.tar.gz"
+    [[ -f $db ]] || db="$OFFLINE/offline.db"
+    [[ -f $db ]] || abort "the offline repo has no database to check Limine in"
+    local vdb="$WORK/.verify-db" mirror_limine=""
+    rm -rf "$vdb"; mkdir -p "$vdb"
+    if pacman -Sy --config "$DL_CONF" --dbpath "$vdb" --cachedir "$CACHE" --noconfirm >/dev/null 2>&1; then
+        mirror_limine=$(pacman -Si --config "$DL_CONF" --dbpath "$vdb" limine 2>/dev/null | awk '/^Version/{print $3; exit}')
+    fi
+    rm -rf "$vdb"
+    local off_limine off_hook off_sync want_hook want_sync
+    off_limine=$(repo_version "$db" limine)
+    off_hook=$(repo_version "$db" limine-mkinitcpio-hook)
+    off_sync=$(repo_version "$db" limine-snapper-sync)
+    want_hook=$(cached_pkg_version limine-mkinitcpio-hook)
+    want_sync=$(cached_pkg_version limine-snapper-sync)
+    info "Limine baked into the ISO: limine $off_limine, limine-mkinitcpio-hook $off_hook, limine-snapper-sync $off_sync"
+    if [[ -n $mirror_limine ]]; then
+        [[ $off_limine == "$mirror_limine" ]] \
+            || abort "the offline repo's limine ($off_limine) is not the latest on the mirrors ($mirror_limine); rebuild with a fresh download (without SKIP_DOWNLOAD)"
+        ok "limine $off_limine is the latest on the mirrors"
+    else
+        warn "could not ask the mirrors for the latest limine; the offline repo has $off_limine"
+    fi
+    if [[ -n $want_hook ]]; then
+        [[ $off_hook == "$want_hook" ]] \
+            || abort "the offline repo's limine-mkinitcpio-hook ($off_hook) is not the cached latest build ($want_hook)"
+    fi
+    if [[ -n $want_sync ]]; then
+        [[ $off_sync == "$want_sync" ]] \
+            || abort "the offline repo's limine-snapper-sync ($off_sync) is not the cached latest build ($want_sync)"
+    fi
+}
+verify_limine_latest
 
 # ---------------------------------------------------------------- titlebars ---
 # The titlebar plugin only loads into the Hyprland it was built for, so it is built here for

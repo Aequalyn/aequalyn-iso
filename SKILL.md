@@ -32,6 +32,7 @@ for the installer, bundles an offline package repository, and writes the ISO to 
 - `AQ_WORK=<dir>` — build on another disk: work tree in `<dir>/aequalyn-iso-work` (ISO still lands in `release/`).
 - `AQ_MIN_FREE_GB` — free space checked before starting (default 32: ~30 GB at peak).
 - `AQ_MIRRORLIST` — mirrorlist file to download from (default: a few Arch mirrors; host's own mirrorlist never used).
+- `AQ_SKIP_AUR_REFRESH=1` — keep the cached limine-mkinitcpio-hook/limine-snapper-sync builds instead of bringing them to the latest AUR build.
 
 ## Build stages
 
@@ -49,7 +50,7 @@ for the installer, bundles an offline package repository, and writes the ISO to 
 12. `/opt/aequalyn`: copies whitelisted tree (shell, config, bin, assets, packages, installer, themes, plymouth, migrations, docs, install.sh, VERSION, README).
 13. Packages: reads `desktop.packages` + `offline-extra.packages` + ISO extras; filters `linux-lts*` and `*-dkms` from live ISO list; enables multilib; writes into `packages.x86_64`.
 14. Local repo: builds `[aequalyn-local]` from `packages/aur-cache` for `local.packages` (mpvpaper, ddwriter, nudu) with `SigLevel = Never`.
-15. Offline repo: downloads base+desktop+minimal+offline-extra+plymouth (+deps) via `pacman -Sw` into `work/pkg-cache`, hard-links into profile offline-repo, `repo-add`; skips if `SKIP_DOWNLOAD=1` and db exists. Then adds `aur-cache/*.pkg.tar.zst`.
+15. Offline repo: downloads base+desktop+minimal+offline-extra+plymouth (+deps) via `pacman -Sw` into `work/pkg-cache`, hard-links into profile offline-repo, `repo-add`; skips if `SKIP_DOWNLOAD=1` and db exists. Then adds `aur-cache/*.pkg.tar.zst`. Before baking, the limine AUR companions (limine-mkinitcpio-hook, limine-snapper-sync) are brought to their latest AUR build when the cache is behind (`AQ_SKIP_AUR_REFRESH=1` keeps the cache), and afterwards the repo's limine is verified against a fresh mirror sync — a stale one (a `SKIP_DOWNLOAD` build reusing an old download) stops the build; the companions are verified against the baked cache.
 16. Metadata: rewrites `profiledef.sh` (iso name/label/publisher/application, file_permissions).
 17. `mkarchiso` into `work/mkarchiso-work`, output `work/out`; moves ISO to `release/`; cleans mkarchiso tree unless `KEEP_WORK=1`.
 
