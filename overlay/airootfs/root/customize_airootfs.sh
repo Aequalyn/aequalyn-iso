@@ -197,6 +197,17 @@ systemctl enable sddm.service 2>/dev/null || true
 # symlink -- nothing is started inside the build chroot.
 systemctl enable NetworkManager.service 2>/dev/null || true
 
+# ...but not NetworkManager-wait-online: it holds network-online.target (and
+# with it the boot transaction) until NetworkManager reports full connectivity,
+# up to its timeout on machines with no cable/Wi-Fi yet, which is pure boot
+# delay on a desktop. Nothing here needs the guarantee: the installer probes
+# connectivity itself, and on installed systems the first-boot units that do
+# package work wait/retry on their own (ExecStartPre in aequalyn-installer).
+# Masked, not just disabled, so the vendor symlink in
+# network-online.target.wants cannot come back with a package update.
+systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
+systemctl mask NetworkManager-wait-online.service 2>/dev/null || true
+
 # VM guest services: the live desktop must also work inside VirtualBox (Oracle
 # VM) and VMware Workstation. The units ship ConditionVirtualization=oracle /
 # vmware, so they stay idle on hardware and in the other hypervisor; enabling
