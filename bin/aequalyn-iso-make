@@ -614,7 +614,7 @@ ISO_PKGS=()
 if [[ -f "$PROJECT/packages/desktop-common.packages" ]]; then
     # Every runner ships in the ISO: all session entries must work live and
     # after install, so every compositor set is baked in.
-    for list in desktop-common compositor-hyprland compositor-niri compositor-labwc; do
+    for list in desktop-common compositor-hyprland compositor-niri compositor-labwc gaming-session; do
         ISO_PKGS+=($(read_list "$PROJECT/packages/$list.packages"))
     done
 else
@@ -698,7 +698,7 @@ fi
 OFFLINE_PKGS=()
 OFFLINE_PKGS+=($(read_list "$PROJECT/packages/base.packages"))
 if [[ -f "$PROJECT/packages/desktop-common.packages" ]]; then
-    for list in desktop-common compositor-hyprland compositor-niri compositor-labwc; do
+    for list in desktop-common compositor-hyprland compositor-niri compositor-labwc gaming-session; do
         OFFLINE_PKGS+=($(read_list "$PROJECT/packages/$list.packages"))
     done
 else
