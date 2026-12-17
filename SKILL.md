@@ -112,7 +112,7 @@ for the installer, bundles an offline package repository, and writes the ISO to 
 - `etc/skel/.config/aequalyn/watchdog.json` (`{shellRamMb:1600, pluginRamMb:384}`).
 - `usr/share/wayland-sessions/aequalyn.desktop`.
 - `usr/share/applications/aequalyn-install.desktop`.
-- SDDM themes (50) under `usr/share/sddm/themes/`, default `aequalyn`.
+- Login screens: the core's `assets/sddm` (ten), copied to `usr/share/sddm/themes/` at build time, default `aequalyn`.
 - Build-generated: `work/mirrorlist`, `work/pacman-dl.conf`, `work/local-repo`, `work/profile/pacman.conf` (multilib + mirrors), `work/profile/profiledef.sh` (permissions/metadata), `work/profile/airootfs/etc/mkinitcpio.conf.d/archiso.conf` (plymouth hook).
 - Core mutated configs: `config/aequalyn/settings.json` (Islands bar/docks), skel `theme.conf`/`wallpaper.conf`, dock pinned apps.
 
@@ -138,4 +138,3 @@ for the installer, bundles an offline package repository, and writes the ISO to 
 - Aequalyn packages: https://github.com/Aequalyn/aequalyn-pkgs
 - Aequalyn themes: https://github.com/Aequalyn/aequalyn-themes
 - Aequalyn store: https://github.com/Aequalyn/aequalyn-store
-- Aequalyn lockscreens: https://github.com/Aequalyn/aequalyn-lockscreens
