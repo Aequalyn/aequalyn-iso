@@ -160,11 +160,8 @@ for d in /etc/opt/*/policies/managed /etc/chromium/policies/managed \
     chmod 755 "$d" 2>/dev/null || true
     [[ -f $d/color.json ]] && chmod 644 "$d/color.json" 2>/dev/null || true
 done
-# The desktop watches /usr/share/aequalyn/lockscreens.enabled with a FileView;
-# mkarchiso's mode stripping can leave this directory root-only.
+# mkarchiso's mode stripping can leave this directory root-only, and the desktop reads it.
 chmod 755 /usr/share/aequalyn 2>/dev/null || true
-[[ -e /usr/share/aequalyn/lockscreens.enabled ]] \
-    && chmod 644 /usr/share/aequalyn/lockscreens.enabled 2>/dev/null || true
 # The Quickshell lock plugin will not lock without its PAM service files. The
 # live image has no migration runner, so install them here. SUDO_USER makes the
 # helper read the live user's templates rather than root's.

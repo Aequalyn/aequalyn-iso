@@ -404,6 +404,11 @@ fi
 # ---------------------------------------------------------------- overlay ----
 info "overlaying Aequalyn airootfs files"
 cp -a "$SCRIPT_DIR/overlay/airootfs/." "$PROFILE/airootfs/"
+# The login screens: Aequalyn's own, from the core, and only those.
+[[ -f "$PROJECT/assets/sddm/aequalyn/Main.qml" ]] || abort "the login screens are missing: $PROJECT/assets/sddm"
+mkdir -p "$PROFILE/airootfs/usr/share/sddm/themes"
+cp -a "$PROJECT/assets/sddm/." "$PROFILE/airootfs/usr/share/sddm/themes/"
+chmod -R a+rX "$PROFILE/airootfs/usr/share/sddm/themes"
 # The core's commands ship root-owned in /usr/local/bin, always fresh from the
 # assembled tree: the root gate's pinned actions point here (never a
 # user-writable path), the live session finds aequalyn-update/detect/store/...
