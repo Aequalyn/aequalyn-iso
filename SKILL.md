@@ -97,7 +97,7 @@ for the installer, bundles an offline package repository, and writes the ISO to 
 - `overlay/.../usr/local/bin/aequalyn-live-session`: guarded Hyprland launcher.
 - `overlay/.../usr/local/bin/aequalyn-live-update`: refresh live session from GitHub.
 - `overlay/.../usr/local/bin/aequalyn-repair`: execs repair.
-- Shipped core scripts (42 in `/usr/local/bin`): aequalyn, aequalyn-ai-tool, apply-palette, askpass, bluetooth-audio, browser-theme, default-apps, detect, dpms, export/import-settings, hypr-apply, idle, layout, lock-*, lockscreen, nautilus-palette, pkg-aur-install, pkg-install, plymouth-calibrate, provision-user, qt5-dialogs, record, repaint, screenshot, sddm, session-start, settings, shell-restart, snapshot, store, temperature, theme, themes, update, wallpaper, webapp, plus hyprbars.so.
+- The core's commands: every `bin/aequalyn-*` goes into `/usr/local/bin`, plus `hyprbars.so`.
 
 ## Configs
 
@@ -137,4 +137,4 @@ for the installer, bundles an offline package repository, and writes the ISO to 
 - Aequalyn installer: https://github.com/Aequalyn/aequalyn-installer
 - Aequalyn packages: https://github.com/Aequalyn/aequalyn-pkgs
 - Aequalyn themes: https://github.com/Aequalyn/aequalyn-themes
-- Aequalyn store: https://github.com/Aequalyn/aequalyn-store
+- Aequalyn market: https://github.com/Aequalyn/aequalyn-market

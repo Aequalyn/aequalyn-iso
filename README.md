@@ -136,7 +136,7 @@ loading, so the integrated GPU drives the screen. Use it on laptops with hybrid
 graphics, or when a graphics card does not start the desktop.
 
 Packages not in the Arch repositories (aequalyn-pkgs `local.packages`: mpvpaper,
-DDWriter, nudu) are installed on the live system from a local repository made
+DDWriter, nudu, foot) are installed on the live system from a local repository made
 from aequalyn-pkgs `aur-cache/`.
 
 ## Live session defaults
