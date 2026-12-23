@@ -10,10 +10,9 @@
 #
 #   ./bin/aequalyn-sign-iso [ISO]           # optional: pick the ISO up front
 #
-# Uses the CURRENT user's GPG keyring ($GNUPGHOME or ~/.gnupg). NOTE:
-# aequalyn-iso-make builds as ROOT, so release/ and the ISO are root-owned;
-# run this script as the same user, or sudo, or `sudo chown` release/ so a
-# .sig can be written next to the ISO. Keep the PRIVATE key secret.
+# Uses the CURRENT user's GPG keyring ($GNUPGHOME or ~/.gnupg). aequalyn-iso-make
+# gives release/ and the ISO to the user who ran sudo, so run this as yourself (an
+# older ISO may need a `sudo chown`). Keep the PRIVATE key secret.
 #
 # No root needed for signing itself.
 set -euo pipefail

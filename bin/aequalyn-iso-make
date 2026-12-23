@@ -957,7 +957,9 @@ p.write_text(s)
 PY
 
 # ---------------------------------------------------------------- metadata ---
-python3 - "$PROFILE/profiledef.sh" "$LIVE_COMPOSITOR" <<'PY'
+# The version goes into the ISO's own label (application id), where aequalyn-iso-publish reads it.
+AE_VERSION=$(tr -d '[:space:]' < "$PROJECT/VERSION")
+python3 - "$PROFILE/profiledef.sh" "$LIVE_COMPOSITOR" "$AE_VERSION" <<'PY'
 import sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 live = sys.argv[2]
@@ -968,7 +970,7 @@ s = s.replace('iso_label="ARCH_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}
 s = s.replace('iso_publisher="Arch Linux <https://archlinux.org>"',
               'iso_publisher="Aequalyn <https://github.com/Aequalyn>"')
 s = s.replace('iso_application="Arch Linux Live/Rescue DVD"',
-              'iso_application="Aequalyn Live / Installer"')
+              f'iso_application="Aequalyn {sys.argv[3]} Live / Installer"')
 extra = '''  ["/usr/local/bin/aequalyn-live-session"]="0:0:755"
   ["/usr/local/bin/aequalyn-install"]="0:0:755"
   ["/usr/local/bin/aequalyn-install-live"]="0:0:755"
@@ -1057,48 +1059,9 @@ SHA="$DEST.sha256"
 ok "SHA-256 written: $SHA"
 ls -lh "$SHA"
 
-# ------------------------------ split + release ----------------------------
-# Interactive prompts. Non-interactive runs (no tty) default to NO.
-confirm() {  # confirm "question" -> 0 if yes
-    local reply=""
-    [[ -t 0 ]] || return 1
-    read -rp "$1 [y/N]: " reply || true
-    [[ "${reply:-}" =~ ^[Yy]([Ee][Ss])?$ ]]
-}
-
-SPLIT_PARTS=()
-if confirm "Split the ISO into <2 GiB .00x parts (.001, .002, .003, …) for uploading?"; then
-    # raw byte-split, ordered, numeric 3-digit suffix starting at 1
-    split -d -a 3 --numeric-suffixes=1 -b 1900M "$DEST" "$DEST."
-    shopt -s nullglob
-    SPLIT_PARTS=( "$DEST".[0-9][0-9][0-9] )
-    shopt -u nullglob
-    ok "split into ${#SPLIT_PARTS[@]} parts: $(printf '%s ' "${SPLIT_PARTS[@]##*/}")"
-    info "re-assemble with:  cat $(basename "$DEST").* > $(basename "$DEST")   (or Windows copy /b)"
+# built as root, but testing, signing and publishing are the user's
+if [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != root ]]; then
+    chown "$SUDO_USER:" "$ISO_REPO/release" "$DEST" "$SHA"
 fi
-
-ASSETS=()
-if (( ${#SPLIT_PARTS[@]} > 0 )); then
-    ASSETS+=( "${SPLIT_PARTS[@]}" )
-else
-    ASSETS+=( "$DEST" )
-fi
-ASSETS+=( "$SHA" )
-
-if confirm "Push to GitHub Releases (gh release create + upload ${#ASSETS[@]} asset(s))?"; then
-    command -v gh >/dev/null 2>&1 || abort "gh (GitHub CLI) is not installed"
-    gh auth status >/dev/null 2>&1 || abort "gh is not authenticated (run: gh auth login)"
-    GH_REPO="${GH_REPO:-Aequalyn/aequalyn-iso}"
-    TAG=""
-    if [[ -t 0 ]]; then
-        read -rp "Release tag (e.g. v$(date +%Y.%m.%d)): " TAG || true
-    fi
-    [[ -n "${TAG:-}" ]] || abort "no release tag given"
-    if (( ${#SPLIT_PARTS[@]} == 0 )); then
-        warn "the unsplit ISO is ~8 GiB; GitHub Releases cap each file at 2 GiB — choose splitting, or upload will be rejected"
-    fi
-    gh release create "$TAG" "${ASSETS[@]}" \
-        --repo "$GH_REPO" --title "Aequalyn $TAG" --notes "Aequalyn ISO $TAG" \
-        || abort "gh release create failed"
-    ok "GitHub Release created on $GH_REPO: tag $TAG (${#ASSETS[@]} assets)"
-fi
+info "test it:     ./bin/aequalyn-iso-test"
+info "publish it:  ./bin/aequalyn-iso-publish    (as yourself, without sudo)"

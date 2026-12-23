@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# aequalyn-iso-publish -- put a finished ISO on GitHub Releases, one release per version.
+#
+#   ./bin/aequalyn-iso-publish [--version A.B.C.D] [--prepare] [ISO]
+#
+# ISO defaults to the newest one in release/. It is named after the version
+# (aequalyn-A.B.C.D-x86_64.iso), gets its SHA-256, is cut into parts GitHub takes (at most
+# 2 GiB a file) and goes to the release vA.B.C.D of aequalyn-iso, whose tag must exist. The
+# release stays a draft until every part is there, so nobody finds half of one; run it again
+# after a broken upload and it sends only what is missing.
+#
+# aequalyn.com then takes the ISO from that release by itself, joined into one file and checked
+# (aequalyn-site, .github/workflows/iso.yml). It keeps only the newest; GitHub keeps them all.
+#
+#   --version   the version, when the ISO does not say it (built before it was written in it)
+#   --prepare   only name, checksum and cut: nothing is uploaded
+#
+# Run as yourself, not with sudo: it uses your gh login.
+set -euo pipefail
+
+R='\033[0;31m'; G='\033[0;32m'; B='\033[0;34m'; N='\033[0m'
+info() { echo -e "${B}INFO:${N} $*"; }
+ok()   { echo -e "${G}OK:${N} $*"; }
+abort(){ echo -e "${R}ABORT:${N} $*" >&2; exit 1; }
+
+ISO_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+GH_REPO="${GH_REPO:-Aequalyn/aequalyn-iso}"
+PART_MB=1900
+VERSION="" PREPARE=0 ISO=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --version) [[ -n "${2:-}" ]] || abort "--version needs a version"; VERSION="${2#v}"; shift 2 ;;
+        --prepare) PREPARE=1; shift ;;
+        -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -*) abort "unknown option: $1" ;;
+        *) [[ -z "$ISO" ]] || abort "one ISO at a time"; ISO="$1"; shift ;;
+    esac
+done
+[[ $EUID -ne 0 ]] || abort "run this as yourself, without sudo"
+if [[ -z "$ISO" ]]; then
+    ISO=$(find "$ISO_REPO/release" -maxdepth 1 -type f -name '*.iso' -printf '%T@ %p\n' 2>/dev/null | sort -rn | sed -n '1s/^[^ ]* //p')
+    [[ -n "$ISO" ]] || abort "no ISO in $ISO_REPO/release; build one with ./bin/aequalyn-iso-build"
+fi
+[[ -f "$ISO" ]] || abort "no such file: $ISO"
+ISO=$(realpath "$ISO")
+[[ $(dd if="$ISO" bs=1 skip=32769 count=5 status=none) == CD001 ]] || abort "not an ISO: $ISO"
+
+# the application id of the ISO's label: "Aequalyn A.B.C.D Live / Installer"
+SAYS=$(dd if="$ISO" bs=1 skip=33342 count=128 status=none | tr -d '\0' | sed -nE 's/^A[Ee][A-Za-z]+ ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+) .*/\1/p')
+VERSION="${VERSION:-$SAYS}"
+[[ -n "$VERSION" ]] || abort "this ISO does not say its version: give it with --version"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || abort "not a version: $VERSION"
+[[ -z "$SAYS" || "$SAYS" == "$VERSION" ]] || abort "this ISO is Aequalyn $SAYS, not $VERSION"
+TAG="v$VERSION"
+DIR=$(dirname "$ISO")
+NAME="aequalyn-$VERSION-x86_64.iso"
+
+if (( ! PREPARE )); then
+    command -v gh >/dev/null 2>&1 || abort "gh (GitHub CLI) is not installed: sudo pacman -S github-cli"
+    gh auth status >/dev/null 2>&1 || abort "gh is not signed in: gh auth login"
+    gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1 || abort "$GH_REPO has no tag $TAG: tag the version first"
+fi
+
+# the version's name beside the build's own: the same file (a hard link), no second copy
+if [[ "$ISO" != "$DIR/$NAME" ]]; then
+    [[ ! -e "$DIR/$NAME" || "$ISO" -ef "$DIR/$NAME" ]] || abort "$DIR/$NAME is there already and is another ISO: move it away first"
+    [[ -e "$DIR/$NAME" ]] || ln "$ISO" "$DIR/$NAME"
+fi
+cd "$DIR"
+info "checksum of $NAME"
+sha256sum "$NAME" > "$NAME.sha256"
+ok "$(cut -d' ' -f1 "$NAME.sha256")"
+
+rm -f -- "$NAME".[0-9][0-9][0-9]
+split -d -a 3 --numeric-suffixes=1 -b "${PART_MB}M" "$NAME" "$NAME."
+PARTS=("$NAME".[0-9][0-9][0-9])
+[[ "$(cat "${PARTS[@]}" | sha256sum | cut -d' ' -f1)" == "$(cut -d' ' -f1 "$NAME.sha256")" ]] || abort "the parts do not make the ISO again"
+ok "${#PARTS[@]} parts, which join back into the same ISO"
+
+ASSETS=("${PARTS[@]}" "$NAME.sha256")
+# a signature made with aequalyn-sign-iso, under either name; only one that is this ISO's
+for ext in sig asc; do
+    [[ -f "$NAME.$ext" || ! -f "$ISO.$ext" ]] || cp "$ISO.$ext" "$NAME.$ext"
+    [[ -f "$NAME.$ext" ]] || continue
+    gpg --verify "$NAME.$ext" "$NAME" 2>/dev/null || abort "$NAME.$ext is not a good signature of this ISO"
+    ASSETS+=("$NAME.$ext")
+done
+if (( PREPARE )); then
+    ok "ready in $DIR: ${ASSETS[*]}"
+    exit 0
+fi
+
+if ! gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+    gh release create "$TAG" --repo "$GH_REPO" --verify-tag --draft --title "Aequalyn $VERSION" \
+        --notes "The ISO of Aequalyn $VERSION. The newest one is a single file on https://aequalyn.com/iso/latest; here it is in ${#PARTS[@]} parts to join, see https://aequalyn.com/docs/download-iso/."
+fi
+# what is up already, by name and size
+HAVE=$(gh release view "$TAG" --repo "$GH_REPO" --json assets --jq '.assets[] | select(.state=="uploaded") | "\(.name) \(.size)"')
+DRAFT=$(gh release view "$TAG" --repo "$GH_REPO" --json isDraft --jq .isDraft)
+# a published ISO is never swapped for another build of the same version
+if [[ "$DRAFT" == false ]] && grep -q '\.iso' <<<"$HAVE"; then
+    abort "$TAG is published with an ISO already: a new build needs a new version"
+fi
+# the checksum goes first: it says which build the parts in a draft belong to
+OLD=$(gh release download "$TAG" --repo "$GH_REPO" --pattern "$NAME.sha256" --output - 2>/dev/null | cut -d' ' -f1 || true)
+if [[ "$OLD" != "$(cut -d' ' -f1 "$NAME.sha256")" ]]; then
+    # another build's files, which may even be more parts than this one has
+    while read -r f _; do
+        [[ -z "$f" ]] || gh release delete-asset "$TAG" "$f" --repo "$GH_REPO" --yes
+    done <<<"$HAVE"
+    HAVE=""
+fi
+gh release upload "$TAG" "$NAME.sha256" --repo "$GH_REPO" --clobber
+for f in "${ASSETS[@]}"; do
+    [[ "$f" != "$NAME.sha256" ]] || continue
+    if grep -qxF "$f $(stat -c %s "$f")" <<<"$HAVE"; then ok "$f is there"; continue; fi
+    info "uploading $f"
+    gh release upload "$TAG" "$f" --repo "$GH_REPO" --clobber
+done
+gh release edit "$TAG" --repo "$GH_REPO" --draft=false >/dev/null
+rm -f -- "${PARTS[@]}"
+ok "published: https://github.com/$GH_REPO/releases/tag/$TAG"
+info "aequalyn.com takes it from there: https://github.com/Aequalyn/aequalyn-site/actions/workflows/iso.yml"
