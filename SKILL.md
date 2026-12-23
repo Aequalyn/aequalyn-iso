@@ -91,6 +91,7 @@ for the installer, bundles an offline package repository, and writes the ISO to 
 
 - `bin/aequalyn-iso-build`: sudo wrapper, interactive menu (fresh vs skip download), forwards env.
 - `bin/aequalyn-iso-make`: full build (see stages).
+- `bin/aequalyn-iso-publish`: names the ISO after its version, checksums and splits it, and uploads it to GitHub Releases as a draft until complete (run as the user, needs `gh`). aequalyn-site's `iso.yml` puts the newest on aequalyn.com as one file.
 - `bin/aequalyn-iso-test`: QEMU UEFI boot (OVMF, virtio-gpu, gtk, configurable RAM/CPUS).
 - `overlay/.../root/customize_airootfs.sh`: archiso post-pacstrap hook (chmods, plymouth theme, enables sddm/NetworkManager, disables+masks NetworkManager-wait-online, pacman keyring, hyprbars.so copy).
 - `overlay/.../usr/local/bin/aequalyn-install`: execs installer.

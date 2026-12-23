@@ -11,6 +11,7 @@ sudo ./bin/aequalyn-iso-make --local-source ~/src/aequalyn    # checkouts elsewh
 ./bin/aequalyn-iso-test                                        # boot the newest ISO in QEMU (UEFI)
 RAM=8192 CPUS=6 ./bin/aequalyn-iso-test
 ./bin/aequalyn-sign-iso                                        # interactive menu: GPG-sign the ISO
+./bin/aequalyn-iso-publish                                     # put it on GitHub Releases, in parts
 ```
 
 Missing repositories are cloned from github.com/Aequalyn. The build assembles
@@ -30,15 +31,9 @@ sudo ./bin/aequalyn-iso-make [--local-source DIR] [-h|--help]
   (siblings `aequalyn`, `aequalyn-shell`, `aequalyn-installer`, `aequalyn-pkgs`,
   `aequalyn-themes`); missing ones are cloned from `github.com/Aequalyn`.
 * `-h`, `--help` — print usage and exit.
-* Builds, then (always) writes `release/<iso>.sha256`, and **interactively asks**
-  (a terminal is required; non-interactive runs default to *no*):
-  1. **split the ISO** into `<2 GiB .00x` raw parts `<iso>.001`, `.002`, `.003`,
-     `.004`, … (`split -d -a 3 --numeric-suffixes=1 -b 1900M`; re-assemble with
-     `cat …* > iso` / Windows `copy /b`); prints a re-assemble hint;
-  2. **push to GitHub Releases** — `gh release create <tag>` and upload the
-     parts (or unsplit ISO) + `.sha256`; reads a **tag**; needs `gh` installed
-     and authenticated; warns if an unsplit ISO exceeds GitHub's 2 GiB
-     per-file release limit.
+* Builds, writes `release/<iso>.sha256`, and gives `release/` and the ISO to the
+  user who ran `sudo`. The version (`VERSION` of `aequalyn`) is in the ISO's label.
+  Publishing is its own step, `bin/aequalyn-iso-publish`.
 
 **Environment variables** (set in the environment; when called through
 `aequalyn-iso-build`, they are forwarded):
@@ -52,7 +47,6 @@ sudo ./bin/aequalyn-iso-make [--local-source DIR] [-h|--help]
 | `AQ_MIN_FREE_GB` | Free space the build checks for before starting (default 32: about 30 GB at its peak) |
 | `AQ_MIRRORLIST` | A mirrorlist file to download from (default: a few Arch mirrors; the host's own mirrorlist is never used) |
 | `SOURCE_DATE_EPOCH` | Reproducible-build timestamp (ISO label + metadata; default now) |
-| `GH_REPO` | Target repository for the release-push prompt (default `Aequalyn/aequalyn-iso`) |
 
 ### `bin/aequalyn-iso-build` — interactive wrapper (one sudo prompt)
 
@@ -70,10 +64,9 @@ sudo ./bin/aequalyn-iso-make [--local-source DIR] [-h|--help]
 * Reads the **sudo password once**, validates it (`sudo -v`), `unset`s it, then
   `exec sudo`s `aequalyn-iso-make`. Because `sudo` `env_reset`s, it forwards
   explicitly: `KEEP_WORK`, `SKIP_DOWNLOAD`, `AEQUALYN_GIT`, `AQ_MIRRORLIST`.
-  `AQ_WORK`, `GH_REPO`, `SOURCE_DATE_EPOCH`, etc. in your environment are read
+  `AQ_WORK`, `SOURCE_DATE_EPOCH`, etc. in your environment are read
   by `aequalyn-iso-make` after `sudo` only if you preserve them (`sudo -E` or
-  the forwarding above; `GH_REPO`/`GPG` keyrings for `gh`/`gpg` must match the
-  root user under `sudo`).
+  the forwarding above).
 
 ### `bin/aequalyn-iso-test` — boot the ISO in QEMU
 
@@ -115,9 +108,36 @@ RAM=<MiB> CPUS=<n> ./bin/aequalyn-iso-test [ISO]
   integrity of the whole ISO; verify on the re-assembled ISO, **not** on split
   `.00x` parts; `.sha256` is integrity-only. `mkarchiso -g/-G` (rootfs signing
   inside the ISO) is separate and is **not** done by this script.
-* **Note:** `aequalyn-iso-make` builds as root, so `release/` and the ISO are
-  root-owned; run this as the same user who holds the key, or `sudo`, or
-  `sudo chown`. Needs `gpg`. Nothing in `aequalyn-iso-make` is changed.
+* **Note:** `aequalyn-iso-make` gives the ISO to the user who ran `sudo`, so run
+  this as yourself. An ISO built by an older version, or as root itself, may need a
+  `sudo chown`. Needs `gpg`.
+
+### `bin/aequalyn-iso-publish` — put the ISO on GitHub Releases
+
+```
+./bin/aequalyn-iso-publish [--version A.B.C.D] [--prepare] [ISO]
+```
+
+* As yourself, not with `sudo`; needs `gh`, signed in (`gh auth login`). `ISO` defaults to
+  the newest one in `release/`, and `GH_REPO` to `Aequalyn/aequalyn-iso`.
+* Names the ISO after its version (`aequalyn-A.B.C.D-x86_64.iso`), writes its `.sha256`, cuts it
+  into parts of 1900 MiB (GitHub takes at most 2 GiB a file) and checks that they join back.
+* Makes the release `vA.B.C.D` (the tag must exist) and uploads the parts, the checksum and
+  the `.sig`/`.asc` if you signed it. The release stays a draft until everything is there;
+  run it again after a broken upload and it sends only what is missing.
+* `--version` is for an ISO built before the version was written in it; `--prepare` stops
+  before anything is uploaded.
+
+## Releasing an ISO
+
+1. Publish and tag the version (`VERSIONING.md` in `aequalyn`).
+2. Build it with every checkout on that tag, then try it: `./bin/aequalyn-iso-test`.
+3. `./bin/aequalyn-iso-publish`.
+
+There is one ISO per release, and GitHub keeps them all: releases of a public repository have
+no limit on their total size or downloads. aequalyn.com keeps only the newest, as one file at
+<https://aequalyn.com/iso/latest>: `aequalyn-site`'s workflow *The ISO on the host* takes it
+from the release, joined and checked (see that repository's README).
 
 SDDM owns the boot login: it autologs `live` into the `aequalyn` Wayland
 session, which starts a single guarded Hyprland + QuickShell desktop. A root
