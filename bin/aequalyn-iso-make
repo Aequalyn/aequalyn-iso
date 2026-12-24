@@ -62,16 +62,10 @@ LOGFILE="$ISO_REPO/build.log"
 exec > >(tee -a "$LOGFILE") 2>&1
 info "build log: $LOGFILE"
 
-# AQ_CHANNEL=stable|edge: the update channel (updateChannel in settings.json) the
-# ISO ships, for the live session and installs made from it: stable gets the newest
-# published version on aequalyn-update, edge follows main. Default stable.
-AQ_CHANNEL=${AQ_CHANNEL:-stable}
-[[ $AQ_CHANNEL == stable || $AQ_CHANNEL == edge ]] || abort "AQ_CHANNEL must be stable or edge (got '$AQ_CHANNEL')"
-info "update channel: $AQ_CHANNEL"
-
 # ---------------------------------------------------------------- menu ------
-# Interactive choice between a fresh build and reusing an existing work tree.
-# Env vars KEEP_WORK/SKIP_DOWNLOAD take precedence (and are set by the wrapper).
+# Interactive choices: fresh build vs reusing an existing work tree, and the
+# update channel to ship. Env vars KEEP_WORK/SKIP_DOWNLOAD/AQ_CHANNEL take
+# precedence (and are set by the wrapper).
 if [[ -z "${KEEP_WORK+x}${SKIP_DOWNLOAD+x}" ]] && [[ -t 0 ]]; then
     OFFLINE_DB="$WORK/profile/airootfs/var/cache/offline-repo/offline.db"
     echo
@@ -93,6 +87,26 @@ if [[ -z "${KEEP_WORK+x}${SKIP_DOWNLOAD+x}" ]] && [[ -t 0 ]]; then
     export KEEP_WORK SKIP_DOWNLOAD
     echo
 fi
+
+# Update channel the ISO ships (updateChannel in settings.json): stable gets the
+# newest published version on aequalyn-update, edge follows main. AQ_CHANNEL in
+# the environment takes precedence over this prompt; default stable.
+if [[ -z "${AQ_CHANNEL+x}" ]] && [[ -t 0 ]]; then
+    echo "Update channel this ISO ships (installs follow it on aequalyn-update):"
+    echo "  1) stable - newest published version (default)"
+    echo "  2) edge   - main, every change as it is pushed"
+    echo
+    read -rp "Choose [1/2] (default 1): " CHAN
+    case "${CHAN:-1}" in
+        2) AQ_CHANNEL=edge ;;
+        *) AQ_CHANNEL=stable ;;
+    esac
+    export AQ_CHANNEL
+    echo
+fi
+AQ_CHANNEL=${AQ_CHANNEL:-stable}
+[[ $AQ_CHANNEL == stable || $AQ_CHANNEL == edge ]] || abort "AQ_CHANNEL must be stable or edge (got '$AQ_CHANNEL')"
+info "update channel: $AQ_CHANNEL"
 KEEP_WORK="${KEEP_WORK:-0}"
 SKIP_DOWNLOAD="${SKIP_DOWNLOAD:-0}"
 

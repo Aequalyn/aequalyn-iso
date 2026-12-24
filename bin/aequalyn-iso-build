@@ -16,9 +16,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT="$(cd "$HERE/.." && pwd)"
 
 # ---------------------------------------------------------------- menu ------
-# Interactive choice between a fresh build (download from Arch mirrors) and
-# reusing an already-downloaded work tree. Env vars KEEP_WORK/SKIP_DOWNLOAD
-# take precedence so the script stays usable non-interactively.
+# Interactive choices: fresh build (download from Arch mirrors) vs reusing an
+# already-downloaded work tree, and the update channel to ship. Env vars
+# KEEP_WORK/SKIP_DOWNLOAD/AQ_CHANNEL take precedence so the script stays
+# usable non-interactively.
 if [[ -z "${KEEP_WORK+x}${SKIP_DOWNLOAD+x}" ]] && [[ -t 0 ]]; then
     WORK_DIR="${AQ_WORK:+${AQ_WORK%/}/aequalyn-iso-work}"
     WORK_DIR="${WORK_DIR:-$PROJECT/work}"
@@ -47,6 +48,26 @@ if [[ -z "${KEEP_WORK+x}${SKIP_DOWNLOAD+x}" ]] && [[ -t 0 ]]; then
             ;;
     esac
     export KEEP_WORK SKIP_DOWNLOAD
+    echo
+fi
+
+# Update channel to ship (forwarded to aequalyn-iso-make below): AQ_CHANNEL in
+# the environment takes precedence over this prompt; default stable.
+if [[ -z "${AQ_CHANNEL+x}" ]] && [[ -t 0 ]]; then
+    echo "Update channel this ISO ships (installs follow it on aequalyn-update):"
+    echo "  1) stable - newest published version (default)"
+    echo "  2) edge   - main, every change as it is pushed"
+    echo
+    read -rp "Choose [1/2] (default 1): " CHAN
+    case "${CHAN:-1}" in
+        2)
+            AQ_CHANNEL=edge
+            ;;
+        *)
+            AQ_CHANNEL=stable
+            ;;
+    esac
+    export AQ_CHANNEL
     echo
 fi
 

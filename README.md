@@ -47,7 +47,7 @@ sudo ./bin/aequalyn-iso-make [--local-source DIR] [-h|--help]
 | `AQ_MIN_FREE_GB` | Free space the build checks for before starting (default 32: about 30 GB at its peak) |
 | `AQ_MIRRORLIST` | A mirrorlist file to download from (default: a few Arch mirrors; the host's own mirrorlist is never used) |
 | `SOURCE_DATE_EPOCH` | Reproducible-build timestamp (ISO label + metadata; default now) |
-| `AQ_CHANNEL=stable\|edge` | Update channel shipped in the ISO's settings (`updateChannel`): `stable` (default) gets the newest published version on update, `edge` follows `main` |
+| `AQ_CHANNEL=stable\|edge` | Update channel shipped in the ISO's settings (`updateChannel`): `stable` (default) gets the newest published version on update, `edge` follows `main`; pickable in the build menu when unset |
 
 ### `bin/aequalyn-iso-build` — interactive wrapper (one sudo prompt)
 
@@ -59,7 +59,9 @@ sudo ./bin/aequalyn-iso-make [--local-source DIR] [-h|--help]
   forwarded to `aequalyn-iso-make`.
 * On a terminal, offers **1) Build from source** (fresh download from Arch
   mirrors, slow) or **2) Skip download** (reuse `work/` + offline repo, fast;
-  notes if an existing offline repo was found). Setting `KEEP_WORK` or
+  notes if an existing offline repo was found). It then asks for the update
+  channel to ship (**stable**, default, or **edge**; `AQ_CHANNEL` in the
+  environment takes precedence and skips that question). Setting `KEEP_WORK` or
   `SKIP_DOWNLOAD` in the environment takes precedence and skips this menu;
   non-interactive runs default to fresh (`KEEP_WORK=0 SKIP_DOWNLOAD=0`).
 * Reads the **sudo password once**, validates it (`sudo -v`), `unset`s it, then
