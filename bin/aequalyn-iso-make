@@ -62,6 +62,13 @@ LOGFILE="$ISO_REPO/build.log"
 exec > >(tee -a "$LOGFILE") 2>&1
 info "build log: $LOGFILE"
 
+# AQ_CHANNEL=stable|edge: the update channel (updateChannel in settings.json) the
+# ISO ships, for the live session and installs made from it: stable gets the newest
+# published version on aequalyn-update, edge follows main. Default stable.
+AQ_CHANNEL=${AQ_CHANNEL:-stable}
+[[ $AQ_CHANNEL == stable || $AQ_CHANNEL == edge ]] || abort "AQ_CHANNEL must be stable or edge (got '$AQ_CHANNEL')"
+info "update channel: $AQ_CHANNEL"
+
 # ---------------------------------------------------------------- menu ------
 # Interactive choice between a fresh build and reusing an existing work tree.
 # Env vars KEEP_WORK/SKIP_DOWNLOAD take precedence (and are set by the wrapper).
@@ -439,11 +446,12 @@ fi
 # (docks follow the bar unless told otherwise),
 # and the theme's own wallpapers as the rotation. Every part stays changeable
 # in the control center.
-info "setting the ISO's desktop defaults (Islands bar and docks)"
-python3 - "$PROJECT/config/aequalyn/settings.json" <<'PY'
+info "setting the ISO's desktop defaults (Islands bar and docks, update channel $AQ_CHANNEL)"
+python3 - "$PROJECT/config/aequalyn/settings.json" "$AQ_CHANNEL" <<'PY'
 import json, sys
 p = sys.argv[1]
 d = json.load(open(p))
+d["updateChannel"] = sys.argv[2]  # AQ_CHANNEL: stable or edge (see aequalyn-update)
 # BarLooks.applyLook(<core default>, "archipelago"), as the Islands ensemble stores it
 d["barStyle"] = {
     "enabled": True, "chips": True, "shape": "islands", "ends": "rounded", "radius": 12,
@@ -586,10 +594,11 @@ printf '{"BrowserThemeColor": "%s"}\n' "$base" > "$PROFILE/airootfs/etc/chromium
 # uses the Aequalyn mark shipped in the overlay, and the FM's entry (written
 # by session-start the moment the live user logs in) carries its own icon.
 info "pinning the live dock apps"
-python3 - "$SKEL/.config/aequalyn/settings.json" <<'PY'
+python3 - "$SKEL/.config/aequalyn/settings.json" "$AQ_CHANNEL" <<'PY'
 import json, sys
 p = sys.argv[1]
 d = json.load(open(p))
+d["updateChannel"] = sys.argv[2]  # AQ_CHANNEL, as in the source settings above
 d.setdefault("dock", {})["pinned"] = [
     "kitty", "chromium", "aequalyn.fm", "aequalyn-install"
 ]

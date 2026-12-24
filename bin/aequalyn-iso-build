@@ -8,8 +8,8 @@
 # once, validates it, then execs the real build under sudo.
 #
 # The variables understood by aequalyn-iso-make (KEEP_WORK, SKIP_DOWNLOAD,
-# AEQUALYN_GIT, AQ_MIRRORLIST) are forwarded explicitly because sudo's
-# env_reset would drop them otherwise.
+# AEQUALYN_GIT, AQ_MIRRORLIST, AQ_CHANNEL) are forwarded explicitly because
+# sudo's env_reset would drop them otherwise.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -67,4 +67,5 @@ exec sudo \
     SKIP_DOWNLOAD="${SKIP_DOWNLOAD:-0}" \
     AEQUALYN_GIT="${AEQUALYN_GIT:-https://github.com/Aequalyn}" \
     AQ_MIRRORLIST="${AQ_MIRRORLIST:-}" \
+    AQ_CHANNEL="${AQ_CHANNEL:-stable}" \
     "$HERE/aequalyn-iso-make" "$@"

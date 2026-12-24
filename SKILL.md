@@ -32,6 +32,7 @@ for the installer, bundles an offline package repository, and writes the ISO to 
 - `AQ_WORK=<dir>` — build on another disk: work tree in `<dir>/aequalyn-iso-work` (ISO still lands in `release/`).
 - `AQ_MIN_FREE_GB` — free space checked before starting (default 32: ~30 GB at peak).
 - `AQ_MIRRORLIST` — mirrorlist file to download from (default: a few Arch mirrors; host's own mirrorlist never used).
+- `AQ_CHANNEL=stable|edge` — update channel shipped in the ISO's settings (`updateChannel`, default stable); edge follows `main`.
 - `AQ_SKIP_AUR_REFRESH=1` — keep the cached limine-mkinitcpio-hook/limine-snapper-sync builds instead of bringing them to the latest AUR build.
 
 ## Build stages

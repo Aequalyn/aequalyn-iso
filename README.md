@@ -47,6 +47,7 @@ sudo ./bin/aequalyn-iso-make [--local-source DIR] [-h|--help]
 | `AQ_MIN_FREE_GB` | Free space the build checks for before starting (default 32: about 30 GB at its peak) |
 | `AQ_MIRRORLIST` | A mirrorlist file to download from (default: a few Arch mirrors; the host's own mirrorlist is never used) |
 | `SOURCE_DATE_EPOCH` | Reproducible-build timestamp (ISO label + metadata; default now) |
+| `AQ_CHANNEL=stable\|edge` | Update channel shipped in the ISO's settings (`updateChannel`): `stable` (default) gets the newest published version on update, `edge` follows `main` |
 
 ### `bin/aequalyn-iso-build` — interactive wrapper (one sudo prompt)
 
@@ -63,7 +64,8 @@ sudo ./bin/aequalyn-iso-make [--local-source DIR] [-h|--help]
   non-interactive runs default to fresh (`KEEP_WORK=0 SKIP_DOWNLOAD=0`).
 * Reads the **sudo password once**, validates it (`sudo -v`), `unset`s it, then
   `exec sudo`s `aequalyn-iso-make`. Because `sudo` `env_reset`s, it forwards
-  explicitly: `KEEP_WORK`, `SKIP_DOWNLOAD`, `AEQUALYN_GIT`, `AQ_MIRRORLIST`.
+  explicitly: `KEEP_WORK`, `SKIP_DOWNLOAD`, `AEQUALYN_GIT`, `AQ_MIRRORLIST`,
+  `AQ_CHANNEL`.
   `AQ_WORK`, `SOURCE_DATE_EPOCH`, etc. in your environment are read
   by `aequalyn-iso-make` after `sudo` only if you preserve them (`sudo -E` or
   the forwarding above).
