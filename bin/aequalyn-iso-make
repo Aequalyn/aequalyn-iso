@@ -1062,7 +1062,8 @@ rm -f "$MKARCHISO_LOG"
 ISO=$(ls -1 "$OUT"/*.iso 2>/dev/null | head -1 || true)
 [[ -n "$ISO" ]] || abort "no ISO produced in $OUT"
 mkdir -p "$ISO_REPO/release"
-DEST="$ISO_REPO/release/$(basename "$ISO")"
+# mkarchiso names it after the day; people look for the version
+DEST="$ISO_REPO/release/$(basename "$ISO" | sed -E "s/-[0-9]{4}\.[0-9]{2}\.[0-9]{2}-/-$AE_VERSION-/")"
 # moved, not copied: a second copy is another 8 GiB
 mv -f "$ISO" "$DEST"
 ok "ISO created: $DEST"
