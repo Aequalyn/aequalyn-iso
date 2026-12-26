@@ -148,6 +148,8 @@ session, which starts a single guarded Hyprland + QuickShell desktop. A root
 rescue shell stays on tty2 (`Ctrl+Alt+F2`). Run `sudo aequalyn-install`
 (or `Super + I`) to install.
 
+![The live desktop](https://raw.githubusercontent.com/Aequalyn/aequalyn-shell/main/common/docs/screenshots/desktop.jpg)
+
 The boot menu wears the Aequalyn look, on UEFI (GRUB, `boot/grub-theme/`) and BIOS
 (syslinux, `boot/syslinux/`): the mark, the live desktop, safe graphics, speech, the installed
 system, memory test, EFI shell, firmware settings, restart and power off, as far as the
